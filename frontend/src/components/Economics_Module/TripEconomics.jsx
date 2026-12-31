@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { tripCostAPI } from '../../services/api';
 import PageLoading from '../common/PageLoading';
 import './TripEconomics.css';
 
@@ -22,7 +22,7 @@ const TripEconomics = () => {
 
     const fetchTripCosts = async () => {
         try {
-            const response = await axios.get('https://smartlogix-production.up.railway.app/api/trip-costs/summary');
+            const response = await tripCostAPI.getSummary();
             if (response.data.success) {
                 setTripCosts(response.data.costs);
             }

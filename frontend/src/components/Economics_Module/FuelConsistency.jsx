@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { tripCostAPI } from '../../services/api';
 import PageLoading from '../common/PageLoading';
 import './FuelConsistency.css';
 
-const API_URL = 'https://smartlogix-production.up.railway.app/api/trip-costs';
 
 function FuelConsistency() {
     const [reports, setReports] = useState([]);
@@ -18,10 +17,7 @@ function FuelConsistency() {
         try {
             setLoading(true);
             setError(null);
-            const token = localStorage.getItem('token');
-            const response = await axios.get(`${API_URL}/admin/daily-consistency`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            const response = await tripCostAPI.getConsistency();
 
             if (response.data.success) {
                 setReports(response.data.report);
@@ -42,10 +38,7 @@ function FuelConsistency() {
         }
 
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.post(`${API_URL}/admin/reset-consistency/${registrationNumber}`, {}, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            const response = await tripCostAPI.resetConsistency(registrationNumber);
 
             if (response.data.success) {
                 fetchData(); // Refresh table

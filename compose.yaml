@@ -16,6 +16,9 @@ services:
       - PORT=5000
       - MONGODB_URI=mongodb://mongodb:27017/smartlogix
       - NODE_ENV=production
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:?Set ADMIN_USERNAME}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
     depends_on:
       - mongodb
 

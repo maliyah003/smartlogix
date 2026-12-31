@@ -74,7 +74,7 @@ cd smartlogix
 # API
 cd backend
 npm install
-cp .env.example .env     # set PORT=5001, plus ORS_API_KEY for real routes
+cp .env.example .env     # set PORT=5001, JWT_SECRET, ADMIN_USERNAME and ADMIN_PASSWORD
 npm run dev
 
 # Dashboard, in a second terminal
@@ -83,7 +83,17 @@ npm install
 npm run dev
 ```
 
-The dashboard looks for the API at `http://localhost:5001/api`. Set `VITE_API_URL` to change that. The trip economics, fuel consistency and customer tracking pages currently point to the hosted API, so change their address in the code to use them locally.
+The API will not start until the login settings in `.env` are filled in. Add `ORS_API_KEY` as well for real routes. The dashboard looks for the API at `http://localhost:5001/api`. Set `VITE_API_URL` to change that.
+
+**Who can use what**
+
+| Who | How they sign in | What they can reach |
+|:--|:--|:--|
+| Customers | No login | Tracking by job ID. Changing a delivery note needs the phone number on the order |
+| Drivers | A password, chosen with a one-time code from an admin | Their own trips, costs, proof of delivery and notifications |
+| Admins | `ADMIN_USERNAME` and `ADMIN_PASSWORD` | Everything |
+
+`npm test` in `backend` checks that every other route refuses visitors who are not signed in.
 
 More detail: [API examples](backend/API_EXAMPLES.md) · [Backend quick start](backend/QUICKSTART.md)
 

@@ -2,8 +2,7 @@ const express = require('express');
 const router = express.Router();
 const Driver = require('../models/driver.model');
 const Trip = require('../models/trip.model');
-const jwt = require('jsonwebtoken');
-const bcrypt = require('bcryptjs');
+const { requireAdmin, requireSelfOrAdmin } = require('../middleware/auth');
 const driverAvailabilityService = require('../services/driverAvailability.service');
 const DriverIncident = require('../models/driverIncident.model');
 const driverScoringService = require('../services/driverScoring.service');
@@ -11,8 +10,16 @@ const driverScoringService = require('../services/driverScoring.service');
 // If a driver's monthly score falls below this, mark them unavailable (off-duty).
 const UNAVAILABLE_SCORE_THRESHOLD = 70;
 
+// The only fields the dashboard may set. Passwords are changed with a setup code.
+const EDITABLE_FIELDS = [
+    'name', 'licenseNumber', 'contactNumber', 'email', 'experienceLevel',
+    'safetyScore', 'status', 'currentVehicle', 'currentTrip'
+];
+const pickEditable = (body = {}) =>
+    Object.fromEntries(EDITABLE_FIELDS.filter((field) => body[field] !== undefined).map((field) => [field, body[field]]));
+
 // GET all drivers
-router.get('/', async (req, res) => {
+router.get('/', requireAdmin, async (req, res) => {
     try {
         const drivers = await Driver.find().sort({ createdAt: -1 });
         res.json({ success: true, count: drivers.length, drivers });
@@ -22,7 +29,7 @@ router.get('/', async (req, res) => {
 });
 
 // GET available drivers (Time-Bound Availability)
-router.get('/available', async (req, res) => {
+router.get('/available', requireAdmin, async (req, res) => {
     try {
         const { pickupDatetime, deliveryDatetime } = req.query;
 
@@ -40,7 +47,7 @@ router.get('/available', async (req, res) => {
  * Query:
  *  - limit (default 5, max 20)
  */
-router.get('/:id/incidents', async (req, res) => {
+router.get('/:id/incidents', requireAdmin, async (req, res) => {
     try {
         const driver = await Driver.findById(req.params.id);
         if (!driver) return res.status(404).json({ success: false, error: 'Driver not found' });
@@ -62,7 +69,7 @@ router.get('/:id/incidents', async (req, res) => {
  * POST /api/drivers/:id/incidents
  * Log an incident for a driver (verified incidents affect score depending on category rules).
  */
-router.post('/:id/incidents', async (req, res) => {
+router.post('/:id/incidents', requireAdmin, async (req, res) => {
     try {
         const driver = await Driver.findById(req.params.id);
         if (!driver) return res.status(404).json({ success: false, error: 'Driver not found' });
@@ -110,7 +117,7 @@ router.post('/:id/incidents', async (req, res) => {
  * Returns the computed score for the given month (defaults to current month).
  * Query: ?month=YYYY-MM-01 (any date in the target month also works)
  */
-router.get('/:id/score', async (req, res) => {
+router.get('/:id/score', requireSelfOrAdmin('id'), async (req, res) => {
     try {
         const driver = await Driver.findById(req.params.id);
         if (!driver) return res.status(404).json({ success: false, error: 'Driver not found' });
@@ -127,76 +134,10 @@ router.get('/:id/score', async (req, res) => {
     }
 });
 
-// POST check driver status (new vs existing login)
-router.post('/check-status', async (req, res) => {
-    try {
-        const { email } = req.body;
-        if (!email) {
-            return res.status(400).json({ success: false, error: 'Email is required' });
-        }
-
-        const driver = await Driver.findOne({ email });
-        if (!driver) {
-            return res.status(404).json({ success: false, error: 'Driver not found. Please contact admin.' });
-        }
-
-        // isNew is true if there's no password set yet
-        res.json({ success: true, exists: true, isNew: !driver.password, driver: { name: driver.name, email: driver.email } });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-// POST driver login (Mobile App Authentication)
-router.post('/login', async (req, res) => {
-    try {
-        const { email, password } = req.body;
-        if (!email || !password) {
-            return res.status(400).json({ success: false, error: 'Email and password are required' });
-        }
-
-        // Find driver by email
-        const driver = await Driver.findOne({ email });
-        if (!driver) {
-            return res.status(401).json({ success: false, error: 'Driver not found. Verify email address.' });
-        }
-
-        // Check if first-time login (password not set yet)
-        if (!driver.password) {
-            // Hash the provided password and save it
-            const salt = await bcrypt.genSalt(10);
-            const hashedPassword = await bcrypt.hash(password, salt);
-            driver.password = hashedPassword;
-            await driver.save();
-        } else {
-            // Password exists, verify it
-            const isMatch = await bcrypt.compare(password, driver.password);
-            if (!isMatch) {
-                return res.status(401).json({ success: false, error: 'Invalid credentials. Incorrect password.' });
-            }
-        }
-
-        // Generate JWT token
-        const token = jwt.sign(
-            { id: driver._id, role: 'driver' },
-            process.env.JWT_SECRET || 'smartlogix_secret_key_123',
-            { expiresIn: '7d' }
-        );
-
-        // Don't send the password back to the client
-        const driverWithoutPassword = driver.toObject();
-        delete driverWithoutPassword.password;
-
-        res.json({ success: true, token, driver: driverWithoutPassword });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
 // POST new driver
-router.post('/', async (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
     try {
-        const newDriver = new Driver(req.body);
+        const newDriver = new Driver(pickEditable(req.body));
         await newDriver.save();
         res.status(201).json({ success: true, driver: newDriver });
     } catch (error) {
@@ -204,8 +145,19 @@ router.post('/', async (req, res) => {
     }
 });
 
+// POST a new setup code (first login, forgotten password or lost phone)
+router.post('/:id/setup-code', requireAdmin, async (req, res) => {
+    try {
+        const result = await Driver.issueSetupCode(req.params.id);
+        if (!result) return res.status(404).json({ success: false, error: 'Driver not found' });
+        res.json({ success: true, setupCode: result.code, expiresAt: result.expiresAt });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
 // GET driver by ID
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireSelfOrAdmin('id'), async (req, res) => {
     try {
         const driver = await Driver.findById(req.params.id);
         if (!driver) return res.status(404).json({ success: false, error: 'Driver not found' });
@@ -216,11 +168,11 @@ router.get('/:id', async (req, res) => {
 });
 
 // PUT full update driver
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
     try {
         const updatedDriver = await Driver.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            { $set: pickEditable(req.body) },
             { new: true, runValidators: true }
         );
         if (!updatedDriver) return res.status(404).json({ success: false, error: 'Driver not found' });
@@ -231,7 +183,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // DELETE driver
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
     try {
         const driver = await Driver.findById(req.params.id);
         if (!driver) return res.status(404).json({ success: false, error: 'Driver not found' });
