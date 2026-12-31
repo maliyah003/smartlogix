@@ -4,7 +4,7 @@
 
 **Transport management that tries not to send trucks home empty.** SmartLogix books jobs, picks the right vehicle, looks for a return load, tracks the delivery, and works out what the trip really cost.
 
-**[Track a shipment on the live site](https://smartlogix-oy1a.vercel.app)** · **[Mobile app](https://github.com/maliyah003/smartlogix-mobile)** · **[Prediction service](https://github.com/maliyah003/Predictive-Maintenance-Engine)**
+**[Run it yourself](#run-it)** · **[Mobile app](https://github.com/maliyah003/smartlogix-mobile)** · **[Prediction service](https://github.com/maliyah003/Predictive-Maintenance-Engine)**
 
 `React 19` `Vite` `Node.js` `Express` `MongoDB` `Firebase` `Leaflet` `Recharts` `React Native` `Docker`
 
@@ -22,7 +22,7 @@
 | <img src="docs/screenshots/vehicles.jpg" alt="Vehicle cards"><br>**Vehicles** · capacity, usage, licence and insurance | <img src="docs/screenshots/drivers.jpg" alt="Driver cards with scores"><br>**Drivers** · scores and incidents |
 | <img src="docs/screenshots/economics.jpg" alt="Trip economics table"><br>**Economics** · price, cost and net for each trip | <img src="docs/screenshots/predictive-maintenance.jpg" alt="Predictive maintenance screen"><br>**Maintenance** · predictions for each vehicle |
 
-<sub>Screenshots use invented demo data.</sub>
+<sub>Screenshots use invented demo data. The API is not hosted at the moment, so the full system runs on your own computer.</sub>
 
 <br>
 
@@ -83,7 +83,9 @@ npm install
 npm run dev
 ```
 
-The dashboard looks for the API at `http://localhost:5001/api`. Set `VITE_API_URL` to change that. The trip economics, fuel consistency and customer tracking pages currently point to the hosted API, so change their address in the code to use them locally.
+The dashboard looks for the API at `http://localhost:5001/api`. Set `VITE_API_URL` to change that.
+
+The trip economics, fuel consistency and customer tracking pages on this branch still point to an old hosted address. The [`secure-api`](https://github.com/maliyah003/smartlogix/tree/secure-api) branch fixes that and moves logins to the server. Use that branch if you plan to put SmartLogix online.
 
 More detail: [API examples](backend/API_EXAMPLES.md) · [Backend quick start](backend/QUICKSTART.md)
 
