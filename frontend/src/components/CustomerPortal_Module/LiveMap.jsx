@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { trackingAPI } from '../../services/api';
 import { MapContainer, TileLayer, Polyline, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -51,7 +51,7 @@ function LiveMap({
     pickupCoords,
     deliveryCoords,
     initialPosition,
-    initialNote,
+    hasSavedNote,
     onNoteSaved
 }) {
     // Initialize position with initialPosition from backend if available
@@ -63,7 +63,8 @@ function LiveMap({
     });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
-    const [note, setNote] = useState(initialNote || '');
+    const [note, setNote] = useState('');
+    const [phone, setPhone] = useState('');
     const [isSavingNote, setIsSavingNote] = useState(false);
     const [toastMessage, setToastMessage] = useState({ text: '', type: '' });
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -75,10 +76,6 @@ function LiveMap({
 
     const isActive =
         tripStatus === 'active' || (!tripStatus && jobStatus === 'in-transit');
-
-    useEffect(() => {
-        setNote(initialNote || '');
-    }, [initialNote]);
 
     useEffect(() => {
         if (!tripId || !isActive) {
@@ -120,31 +117,31 @@ function LiveMap({
         if (!jobId) return;
         setIsSavingNote(true);
         try {
-            await axios.patch(`http://localhost:5001/api/customer-portal/notes/${jobId}`, { note });
+            await trackingAPI.saveNote(jobId, note, phone);
             onNoteSaved?.(note);
             showToast('Delivery note saved successfully.', 'success');
         } catch (err) {
             console.error(err);
-            showToast('Failed to save delivery note. Please try again.', 'error');
+            showToast(err.response?.data?.error || 'Failed to save delivery note. Please try again.', 'error');
         } finally {
             setIsSavingNote(false);
         }
     };
 
-    const hasNoteContent = Boolean(String(note || '').trim()) || Boolean(String(initialNote || '').trim());
+    const hasPhone = phone.replace(/\D/g, '').length >= 9;
 
     const confirmDeleteNote = async () => {
-        if (!jobId || !hasNoteContent) return;
+        if (!jobId || !hasSavedNote) return;
         setIsSavingNote(true);
         try {
-            await axios.patch(`http://localhost:5001/api/customer-portal/notes/${jobId}`, { note: '' });
+            await trackingAPI.saveNote(jobId, '', phone);
             setNote('');
             onNoteSaved?.('');
             setShowDeleteConfirm(false);
             showToast('Delivery note removed.', 'success');
         } catch (err) {
             console.error(err);
-            showToast('Failed to remove delivery note. Please try again.', 'error');
+            showToast(err.response?.data?.error || 'Failed to remove delivery note. Please try again.', 'error');
         } finally {
             setIsSavingNote(false);
         }
@@ -208,13 +205,24 @@ function LiveMap({
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         placeholder="e.g., Leave at the security gate or call on arrival..."
+                        aria-label="Delivery note"
+                        maxLength={500}
+                        className="note-input"
+                    />
+                    <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="Phone number on the order"
+                        aria-label="Phone number on the order"
+                        autoComplete="tel"
                         className="note-input"
                     />
                     <div className="note-actions">
                         <button
                             type="button"
                             onClick={handleSaveNote}
-                            disabled={isSavingNote}
+                            disabled={isSavingNote || !hasPhone || !note.trim()}
                             className="note-save-btn"
                         >
                             {isSavingNote ? 'Updating…' : 'Save note'}
@@ -222,7 +230,7 @@ function LiveMap({
                         <button
                             type="button"
                             onClick={() => setShowDeleteConfirm(true)}
-                            disabled={isSavingNote || !hasNoteContent}
+                            disabled={isSavingNote || !hasPhone || !hasSavedNote}
                             className="note-delete-btn"
                         >
                             <span className="material-icons-outlined" style={{ fontSize: '18px' }}>
@@ -232,12 +240,10 @@ function LiveMap({
                         </button>
                     </div>
                 </div>
-                {initialNote && initialNote !== note && (
-                    <small style={{display: 'block', marginTop: '12px', color: 'var(--sidebar-active)', fontWeight: '600', fontSize: '13px'}}>
-                        <span className="material-icons-outlined" style={{fontSize: '14px', verticalAlign: 'middle', marginRight: '4px'}}>info</span>
-                        Unsaved changes detected.
-                    </small>
-                )}
+                <small style={{ display: 'block', marginTop: '12px', color: 'var(--text-secondary)', fontSize: '13px' }}>
+                    {hasSavedNote ? 'A note is saved for this delivery. Saving a new one replaces it. ' : ''}
+                    We check the phone number so that only the customer can change the note.
+                </small>
             </div>
         </div>
 

@@ -25,6 +25,7 @@ export default function LoginScreen({ navigation }) {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [setupCode, setSetupCode] = useState('');
     const [loading, setLoading] = useState(false);
     const [isNewDriver, setIsNewDriver] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
@@ -63,6 +64,10 @@ export default function LoginScreen({ navigation }) {
         }
 
         if (isNewDriver) {
+            if (!setupCode.trim()) {
+                Alert.alert('Error', 'Please enter the setup code from your admin');
+                return;
+            }
             if (!confirmPassword.trim()) {
                 Alert.alert('Error', 'Please confirm your password');
                 return;
@@ -71,8 +76,8 @@ export default function LoginScreen({ navigation }) {
                 Alert.alert('Error', 'Passwords do not match');
                 return;
             }
-            if (password.length < 6) {
-                Alert.alert('Error', 'Password must be at least 6 characters long');
+            if (password.length < 8) {
+                Alert.alert('Error', 'Password must be at least 8 characters long');
                 return;
             }
         }
@@ -80,7 +85,7 @@ export default function LoginScreen({ navigation }) {
         setLoading(true);
         try {
             const email = getEmail();
-            const response = await authAPI.login(email, password);
+            const response = await authAPI.login(email, password, isNewDriver ? setupCode.trim() : undefined);
 
             if (response.data.success) {
                 await AsyncStorage.setItem('driverToken', response.data.token);
@@ -165,6 +170,27 @@ export default function LoginScreen({ navigation }) {
                                     </TouchableOpacity>
                                 </View>
 
+                                {isNewDriver && (
+                                    <View style={styles.inputGroup}>
+                                        <Text style={styles.label}>Setup Code</Text>
+                                        <View style={styles.inputWrapper}>
+                                            <View style={styles.prefixIcon}>
+                                                <Ionicons name="key-outline" size={18} color={Colors.textTertiary} />
+                                            </View>
+                                            <TextInput
+                                                style={styles.input}
+                                                placeholder="From your admin"
+                                                placeholderTextColor={Colors.textTertiary}
+                                                value={setupCode}
+                                                onChangeText={setSetupCode}
+                                                autoCapitalize="characters"
+                                                autoCorrect={false}
+                                                autoFocus={true}
+                                            />
+                                        </View>
+                                    </View>
+                                )}
+
                                 <View style={styles.inputGroup}>
                                     <Text style={styles.label}>{isNewDriver ? "Create Password" : "Password"}</Text>
                                     <View style={styles.inputWrapper}>
@@ -178,7 +204,7 @@ export default function LoginScreen({ navigation }) {
                                             secureTextEntry={!showPassword}
                                             value={password}
                                             onChangeText={setPassword}
-                                            autoFocus={true}
+                                            autoFocus={!isNewDriver}
                                         />
                                         <TouchableOpacity
                                             style={styles.suffixIcon}
@@ -222,7 +248,10 @@ export default function LoginScreen({ navigation }) {
                                     </View>
                                 )}
 
-                                <TouchableOpacity style={styles.forgotPassword}>
+                                <TouchableOpacity
+                                    style={styles.forgotPassword}
+                                    onPress={() => Alert.alert('Forgot password', 'Ask your admin for a new setup code. You can then choose a new password here.')}
+                                >
                                     <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
                                 </TouchableOpacity>
 

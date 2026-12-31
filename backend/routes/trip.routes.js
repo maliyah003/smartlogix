@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireAdmin, requireSelfOrAdmin, requireTripAccess } = require('../middleware/auth');
 const router = express.Router();
 const Trip = require('../models/trip.model');
 const Notification = require('../models/notification.model');
@@ -9,7 +10,7 @@ const predictiveMaintenanceService = require('../services/predictiveMaintenance.
  * GET /api/trips
  * Get a list of all trips
  */
-router.get('/', async (req, res) => {
+router.get('/', requireAdmin, async (req, res) => {
     try {
         const trips = await Trip.find()
             .populate('vehicle')
@@ -37,7 +38,7 @@ router.get('/', async (req, res) => {
  * GET /api/trips/:tripId
  * Get trip details by ID
  */
-router.get('/:tripId', async (req, res) => {
+router.get('/:tripId', requireTripAccess, async (req, res) => {
     try {
         const trip = await Trip.findOne({ tripId: req.params.tripId })
             .populate('vehicle')
@@ -71,7 +72,7 @@ router.get('/:tripId', async (req, res) => {
  * GET /api/trips/driver/:driverId
  * Get active or scheduled trips for a specific driver (Mobile App)
  */
-router.get('/driver/:driverId', async (req, res) => {
+router.get('/driver/:driverId', requireSelfOrAdmin('driverId'), async (req, res) => {
     try {
         const trips = await Trip.find({
             driver: req.params.driverId
@@ -101,7 +102,7 @@ router.get('/driver/:driverId', async (req, res) => {
  * PATCH /api/trips/:tripId/status
  * Update trip status
  */
-router.patch('/:tripId/status', async (req, res) => {
+router.patch('/:tripId/status', requireTripAccess, async (req, res) => {
     try {
         const { status } = req.body;
 
@@ -109,6 +110,13 @@ router.patch('/:tripId/status', async (req, res) => {
             return res.status(400).json({
                 success: false,
                 error: 'Status is required'
+            });
+        }
+
+        if (req.user.role === 'driver' && !['active', 'completed'].includes(status)) {
+            return res.status(403).json({
+                success: false,
+                error: 'Drivers can only start or complete a trip'
             });
         }
 
@@ -197,7 +205,7 @@ router.patch('/:tripId/status', async (req, res) => {
  * GET /api/trips/:tripId/position
  * Get driver's current position safely from MongoDB
  */
-router.get('/:tripId/position', async (req, res) => {
+router.get('/:tripId/position', requireTripAccess, async (req, res) => {
     try {
         const trip = await Trip.findOne({ tripId: req.params.tripId }).select('currentPosition');
         if (!trip || !trip.currentPosition) {
@@ -216,7 +224,7 @@ router.get('/:tripId/position', async (req, res) => {
  * POST /api/trips/:tripId/position
  * Update driver's current position
  */
-router.post('/:tripId/position', async (req, res) => {
+router.post('/:tripId/position', requireTripAccess, async (req, res) => {
     try {
         const { longitude, latitude } = req.body;
 
@@ -265,7 +273,7 @@ router.post('/:tripId/position', async (req, res) => {
  * DELETE /api/trips/:tripId
  * Delete a trip and release its assigned jobs and vehicle.
  */
-router.delete('/:tripId', async (req, res) => {
+router.delete('/:tripId', requireAdmin, async (req, res) => {
     try {
         const trip = await Trip.findOne({ tripId: req.params.tripId });
 
@@ -334,7 +342,7 @@ router.delete('/:tripId', async (req, res) => {
  * POST /api/trips/:tripId/refuse
  * Driver requests to refuse a trip with a reason.
  */
-router.post('/:tripId/refuse', async (req, res) => {
+router.post('/:tripId/refuse', requireTripAccess, async (req, res) => {
     try {
         const { reason } = req.body;
 
@@ -387,7 +395,7 @@ router.post('/:tripId/refuse', async (req, res) => {
  * POST /api/trips/:tripId/refuse/approve
  * Admin approves a refusal request and reassigns the trip to a new driver.
  */
-router.post('/:tripId/refuse/approve', async (req, res) => {
+router.post('/:tripId/refuse/approve', requireAdmin, async (req, res) => {
     try {
         const { newDriverId } = req.body;
         if (!newDriverId) {
@@ -458,7 +466,7 @@ router.post('/:tripId/refuse/approve', async (req, res) => {
  * POST /api/trips/:tripId/refuse/reject
  * Admin rejects a refusal request. This resets the refusal status to 'rejected' and the driver is expected to complete the trip.
  */
-router.post('/:tripId/refuse/reject', async (req, res) => {
+router.post('/:tripId/refuse/reject', requireAdmin, async (req, res) => {
     try {
         const trip = await Trip.findOne({ tripId: req.params.tripId });
 

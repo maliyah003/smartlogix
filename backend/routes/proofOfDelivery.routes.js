@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireAdmin, requireTripAccess } = require('../middleware/auth');
 const router = express.Router();
 const Trip = require('../models/trip.model');
 const ProofOfDelivery = require('../models/proofOfDelivery.model');
@@ -28,7 +29,7 @@ async function compressImageBase64(rawBase64, { width = 1280, quality = 70 } = {
  * GET /api/proof-of-delivery
  * List recent proof-of-delivery records for admin dashboard.
  */
-router.get('/', async (req, res) => {
+router.get('/', requireAdmin, async (req, res) => {
     try {
         const limitRaw = Number(req.query.limit);
         const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 50) : 20;
@@ -65,7 +66,7 @@ router.get('/', async (req, res) => {
  * PATCH /api/proof-of-delivery/trip/:tripId
  * Upsert proof of delivery for the trip identified by Trip.tripId (e.g. TRIP-2026-0001).
  */
-router.patch('/trip/:tripId', async (req, res) => {
+router.patch('/trip/:tripId', requireTripAccess, async (req, res) => {
     try {
         const { deliveryPhotoBase64, customerSignatureBase64 } = req.body;
 
@@ -143,7 +144,7 @@ router.patch('/trip/:tripId', async (req, res) => {
  * GET /api/proof-of-delivery/trip/:tripId
  * Fetch proof of delivery for a trip (by Trip.tripId string).
  */
-router.get('/trip/:tripId', async (req, res) => {
+router.get('/trip/:tripId', requireTripAccess, async (req, res) => {
     try {
         const trip = await Trip.findOne({ tripId: req.params.tripId }).select('_id tripId');
 

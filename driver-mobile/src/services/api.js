@@ -59,7 +59,7 @@ api.interceptors.request.use(async (config) => {
 
 export const authAPI = {
     checkStatus: (email) => api.post('/api/drivers/check-status', { email }),
-    login: (email, password) => api.post('/api/drivers/login', { email, password }),
+    login: (email, password, setupCode) => api.post('/api/drivers/login', { email, password, setupCode }),
 };
 
 export const driverAPI = {

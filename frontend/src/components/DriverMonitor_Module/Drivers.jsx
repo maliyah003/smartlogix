@@ -4,6 +4,7 @@ import '../../pages/Vehicles.css'; // Reusing vehicle styles for consistency
 import AddDriverModal from './AddDriverModal';
 import EditDriverModal from './EditDriverModal';
 import AddIncidentModal from './AddIncidentModal';
+import SetupCodeModal from './SetupCodeModal';
 import PageLoading from '../common/PageLoading';
 
 function Drivers() {
@@ -19,6 +20,7 @@ function Drivers() {
     const [editingDriver, setEditingDriver] = useState(null);
     const [showIncidentModal, setShowIncidentModal] = useState(false);
     const [incidentDriver, setIncidentDriver] = useState(null);
+    const [setupCodeFor, setSetupCodeFor] = useState(null); // { driver, isNew }
 
     useEffect(() => {
         loadDrivers();
@@ -65,9 +67,10 @@ function Drivers() {
         }
     };
 
-    const handleDriverAdded = () => {
+    const handleDriverAdded = (driver) => {
         loadDrivers();
         setShowAddModal(false);
+        setSetupCodeFor({ driver, isNew: true });
     };
 
     const handleDriverUpdated = () => {
@@ -184,6 +187,14 @@ function Drivers() {
                         loadDrivers();
                     }}
                     driver={incidentDriver}
+                />
+            )}
+
+            {setupCodeFor && (
+                <SetupCodeModal
+                    driver={setupCodeFor.driver}
+                    isNewDriver={setupCodeFor.isNew}
+                    onClose={() => setSetupCodeFor(null)}
                 />
             )}
 
@@ -310,7 +321,10 @@ function Drivers() {
                             </div>
                         </div>
 
-                        <div className="vehicle-card-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-light)' }}>
+                        <div className="vehicle-card-footer" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-light)' }}>
+                            <button className="btn-text" onClick={() => setSetupCodeFor({ driver, isNew: false })}>
+                                <span className="material-icons-outlined" style={{ fontSize: '18px', marginRight: '4px' }}>key</span> App Login
+                            </button>
                             <button className="btn-text" onClick={() => handleAddIncidentClick(driver)}>
                                 <span className="material-icons-outlined" style={{ fontSize: '18px', marginRight: '4px' }}>report</span> Add Incident
                             </button>

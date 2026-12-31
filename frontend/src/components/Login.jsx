@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import loginImage from '../assets/Login.svg';
-import { setAuthenticated } from '../auth/session';
-import { validateAdminCredentials } from '../config/adminAuth';
+import { saveSession } from '../auth/session';
+import { authAPI } from '../services/api';
 
 function Login() {
     const navigate = useNavigate();
@@ -12,25 +12,24 @@ function Login() {
     const [isHovered, setIsHovered] = useState(false);
     const [error, setError] = useState('');
 
-    const handleLogin = (e) => {
+    const handleLogin = async (e) => {
         e.preventDefault();
         setError('');
         const username = credentials.username.trim();
         const password = credentials.password;
 
-        if (!validateAdminCredentials(username, password)) {
-            setError('Invalid username or password.');
-            return;
-        }
-
         setLoading(true);
-        setTimeout(() => {
-            setAuthenticated();
+        try {
+            const response = await authAPI.login(username, password);
+            saveSession(response.data.token);
             const from = location.state?.from?.pathname;
             const safePath = from && from !== '/login' ? from : '/';
             navigate(safePath, { replace: true });
+        } catch (err) {
+            setError(err.response?.data?.error || 'Could not reach the server. Please try again.');
+        } finally {
             setLoading(false);
-        }, 400);
+        }
     };
 
     return (

@@ -26,8 +26,8 @@ function AddDriverModal({ isOpen, onClose, onDriverAdded }) {
         setError(null);
 
         try {
-            await driverAPI.create(formData);
-            onDriverAdded();
+            const response = await driverAPI.create(formData);
+            onDriverAdded(response.data.driver);
             onClose();
             // Reset form
             setFormData({

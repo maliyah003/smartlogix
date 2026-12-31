@@ -2,14 +2,19 @@ const express = require('express');
 const router = express.Router();
 const Notification = require('../models/notification.model');
 
+/** Drivers only see their own notifications. Admins see dispatch ones unless they ask for a driver's. */
+const notificationOwner = (req, requestedDriverId) => {
+    if (req.user.role === 'driver') return { driverId: req.user.id };
+    return { driverId: requestedDriverId ? String(requestedDriverId) : null };
+};
+
 /**
  * GET /api/notifications
  * Fetch recent notifications (limited to last 50)
  */
 router.get('/', async (req, res) => {
     try {
-        const { driverId } = req.query;
-        const query = driverId ? { driverId } : { driverId: null };
+        const query = notificationOwner(req, req.query.driverId);
 
         const notifications = await Notification.find(query)
             .sort({ createdAt: -1 })
@@ -37,8 +42,10 @@ router.get('/', async (req, res) => {
  */
 router.patch('/:id/read', async (req, res) => {
     try {
-        const notification = await Notification.findByIdAndUpdate(
-            req.params.id,
+        const notification = await Notification.findOneAndUpdate(
+            req.user.role === 'driver'
+                ? { _id: req.params.id, driverId: req.user.id }
+                : { _id: req.params.id },
             { isRead: true },
             { new: true }
         );
@@ -66,13 +73,7 @@ router.patch('/:id/read', async (req, res) => {
  */
 router.patch('/read-all', async (req, res) => {
     try {
-        const { driverId } = req.body;
-        const query = { isRead: false };
-        if (driverId) {
-            query.driverId = driverId;
-        } else {
-            query.driverId = null;
-        }
+        const query = { isRead: false, ...notificationOwner(req, req.body?.driverId) };
 
         await Notification.updateMany(
             query,

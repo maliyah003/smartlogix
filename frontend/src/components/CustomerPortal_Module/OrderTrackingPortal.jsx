@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { trackingAPI } from '../../services/api';
 import PageLoading from '../common/PageLoading';
 import TrackingSearch from './TrackingSearch';
 import ProgressTimeline from './ProgressTimeline';
 import LiveMap from './LiveMap';
 import heroImage from '../../assets/Smartlogix Hero.jpg';
 import './OrderTracking.css';
-
-const API_URL = 'https://smartlogix-production.up.railway.app/api/customer-portal';
 
 /** Map + delivery instructions only once the trip is live or finished (not while scheduled). */
 function shouldShowMapAndDeliveryInstructions(job) {
@@ -27,7 +25,7 @@ function OrderTrackingPortal() {
         setJobData(null);
 
         try {
-            const response = await axios.get(`${API_URL}/track/${trackingId}`);
+            const response = await trackingAPI.track(trackingId);
             if (response.data.success) {
                 setJobData(response.data.job);
             } else {
@@ -52,7 +50,7 @@ function OrderTrackingPortal() {
         const tick = async () => {
             if (cancelled) return;
             try {
-                const response = await axios.get(`${API_URL}/track/${jobId}`);
+                const response = await trackingAPI.track(jobId);
                 if (!cancelled && response.data.success) {
                     setJobData(response.data.job);
                 }
@@ -187,10 +185,10 @@ function OrderTrackingPortal() {
                                         pickupCoords={pickupCoords}
                                         deliveryCoords={deliveryCoords}
                                         initialPosition={jobData.assignedTrip?.currentPosition}
-                                        initialNote={jobData.specialInstructions}
+                                        hasSavedNote={jobData.hasDeliveryNote}
                                         onNoteSaved={(next) =>
                                             setJobData((prev) =>
-                                                prev ? { ...prev, specialInstructions: next } : null
+                                                prev ? { ...prev, hasDeliveryNote: Boolean(next) } : null
                                             )
                                         }
                                     />

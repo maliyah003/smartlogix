@@ -65,27 +65,65 @@ If OpenRouteService is not configured, routes fall back to straight-line estimat
 
 ## Run it
 
-You need Node.js 20 or newer and MongoDB.
+You need Node.js 20 or newer, and MongoDB running on your computer.
+
+**1. Start the API**
 
 ```bash
 git clone https://github.com/maliyah003/smartlogix.git
-cd smartlogix
-
-# API
-cd backend
+cd smartlogix/backend
 npm install
-cp .env.example .env     # set PORT=5001, plus ORS_API_KEY for real routes
-npm run dev
+cp .env.example .env
+```
 
-# Dashboard, in a second terminal
-cd frontend
+Open `.env` and fill in these settings. The API will not start without the three login ones.
+
+| Setting | Value |
+|:--|:--|
+| `PORT` | `5001` |
+| `JWT_SECRET` | A long random value. `openssl rand -hex 48` makes one |
+| `ADMIN_USERNAME` | The name you want to sign in with |
+| `ADMIN_PASSWORD` | At least 12 characters |
+| `ORS_API_KEY` | Optional. An OpenRouteService key for real routes |
+| `FIREBASE_*` | Optional. Live vehicle positions |
+
+```bash
+npm run dev
+```
+
+**2. Start the dashboard**, in a second terminal
+
+```bash
+cd smartlogix/frontend
 npm install
 npm run dev
 ```
 
+Open the address it prints, choose **Sign in**, and use your admin username and password. The database starts empty, so add a vehicle and a driver before booking a job.
+
+**3. Start the driver app** (optional), in a third terminal
+
+```bash
+cd smartlogix/driver-mobile
+npm install
+npm start
+```
+
+Give the driver an email ending in `@smartlogix.com`. On the Drivers page, **App Login** creates the one-time code they need for their first sign-in.
+
 The dashboard looks for the API at `http://localhost:5001/api`. Set `VITE_API_URL` to change that.
 
-The trip economics, fuel consistency and customer tracking pages on this branch still point to an old hosted address. The [`secure-api`](https://github.com/maliyah003/smartlogix/tree/secure-api) branch fixes that and moves logins to the server. Use that branch if you plan to put SmartLogix online.
+<br>
+
+## Who can use what
+
+| Who | How they sign in | What they can reach |
+|:--|:--|:--|
+| Customers | No login | Tracking by job ID. Changing a delivery note needs the phone number on the order |
+| Drivers | A password, chosen with a one-time code from an admin | Their own trips, costs, proof of delivery and notifications |
+| Admins | The username and password in `.env` | Everything |
+
+Run `npm test` in `backend` to check that every private route refuses visitors who are not signed in.
 
 More detail: [API examples](backend/API_EXAMPLES.md) · [Backend quick start](backend/QUICKSTART.md)
 

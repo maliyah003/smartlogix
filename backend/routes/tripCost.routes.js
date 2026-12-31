@@ -1,11 +1,14 @@
 const express = require('express');
+const { requireAdmin, requireTripAccess } = require('../middleware/auth');
 const router = express.Router();
 const tripCostService = require('../services/tripCost.service');
 
 // POST /api/trip-costs/start
-router.post('/start', async (req, res) => {
+router.post('/start', requireTripAccess, async (req, res) => {
     try {
-        const { tripId, driverId, startOdometer } = req.body;
+        const { tripId, startOdometer } = req.body;
+        // Drivers can only record costs as themselves
+        const driverId = req.user.role === 'driver' ? req.user.id : req.body.driverId;
         if (!tripId || !driverId || startOdometer === undefined) {
             return res.status(400).json({ success: false, error: 'tripId, driverId, and startOdometer are required' });
         }
@@ -18,7 +21,7 @@ router.post('/start', async (req, res) => {
 });
 
 // POST /api/trip-costs/draft
-router.post('/draft', async (req, res) => {
+router.post('/draft', requireTripAccess, async (req, res) => {
     try {
         const { tripId, ...updateData } = req.body;
         if (!tripId) {
@@ -33,7 +36,7 @@ router.post('/draft', async (req, res) => {
 });
 
 // DELETE /api/trip-costs/:tripId/draft
-router.delete('/:tripId/draft', async (req, res) => {
+router.delete('/:tripId/draft', requireTripAccess, async (req, res) => {
     try {
         const { tripId } = req.params;
         const tripCost = await tripCostService.resetDraft(tripId);
@@ -44,7 +47,7 @@ router.delete('/:tripId/draft', async (req, res) => {
 });
 
 // POST /api/trip-costs/finalize
-router.post('/finalize', async (req, res) => {
+router.post('/finalize', requireTripAccess, async (req, res) => {
     try {
         const { tripId, ...updateData } = req.body;
         if (!tripId) {
@@ -59,7 +62,7 @@ router.post('/finalize', async (req, res) => {
 });
 
 // GET /api/trip-costs/admin/daily-consistency
-router.get('/admin/daily-consistency', async (req, res) => {
+router.get('/admin/daily-consistency', requireAdmin, async (req, res) => {
     try {
         const report = await tripCostService.getDailyVehicleConsistency();
         res.json({ success: true, report });
@@ -69,7 +72,7 @@ router.get('/admin/daily-consistency', async (req, res) => {
 });
 
 // POST /api/trip-costs/admin/reset-consistency/:registrationNumber
-router.post('/admin/reset-consistency/:registrationNumber', async (req, res) => {
+router.post('/admin/reset-consistency/:registrationNumber', requireAdmin, async (req, res) => {
     try {
         const { registrationNumber } = req.params;
         await tripCostService.resetFuelConsistency(registrationNumber);
@@ -80,7 +83,7 @@ router.post('/admin/reset-consistency/:registrationNumber', async (req, res) => 
 });
 
 // GET /api/trip-costs/summary
-router.get('/summary', async (req, res) => {
+router.get('/summary', requireAdmin, async (req, res) => {
     try {
         const costs = await tripCostService.getAllTripCosts();
         res.json({ success: true, count: costs.length, costs });
@@ -90,7 +93,7 @@ router.get('/summary', async (req, res) => {
 });
 
 // GET /api/trip-costs/:tripId
-router.get('/:tripId', async (req, res) => {
+router.get('/:tripId', requireTripAccess, async (req, res) => {
     try {
         const { tripId } = req.params;
         const tripCost = await tripCostService.getTripCost(tripId);

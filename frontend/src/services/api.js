@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearSession, getToken } from '../auth/session';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
@@ -8,6 +9,29 @@ const api = axios.create({
         'Content-Type': 'application/json'
     }
 });
+
+api.interceptors.request.use((config) => {
+    const token = getToken();
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+    return config;
+});
+
+// An expired or replaced login sends the admin back to the sign-in page
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const isLogin = error.config?.url === '/auth/login';
+        if (error.response?.status === 401 && !isLogin) {
+            clearSession();
+            window.location.assign('/login');
+        }
+        return Promise.reject(error);
+    }
+);
+
+export const authAPI = {
+    login: (username, password) => api.post('/auth/login', { username, password }),
+};
 
 // Vehicle API
 export const vehicleAPI = {
@@ -51,6 +75,7 @@ export const driverAPI = {
     update: (id, data) => api.put(`/drivers/${id}`, data),
     delete: (id) => api.delete(`/drivers/${id}`),
     getScore: (id, params = {}) => api.get(`/drivers/${id}/score`, { params }),
+    createSetupCode: (id) => api.post(`/drivers/${id}/setup-code`),
     addIncident: (id, data) => api.post(`/drivers/${id}/incidents`, data),
     getIncidents: (id, params = {}) => api.get(`/drivers/${id}/incidents`, { params })
 };
@@ -63,11 +88,21 @@ export const notificationAPI = {
 
 export const tripCostAPI = {
     getSummary: () => api.get('/trip-costs/summary'),
+    getConsistency: () => api.get('/trip-costs/admin/daily-consistency'),
+    resetConsistency: (registrationNumber) =>
+        api.post(`/trip-costs/admin/reset-consistency/${encodeURIComponent(registrationNumber)}`),
 };
 
 export const proofOfDeliveryAPI = {
     getAll: (params = {}) => api.get('/proof-of-delivery', { params }),
     getByTripId: (tripId) => api.get(`/proof-of-delivery/trip/${tripId}`)
+};
+
+// Public: no login needed
+export const trackingAPI = {
+    track: (jobId) => api.get(`/customer-portal/track/${encodeURIComponent(jobId)}`),
+    saveNote: (jobId, note, phone) =>
+        api.patch(`/customer-portal/notes/${encodeURIComponent(jobId)}`, { note, phone }),
 };
 
 export default api;
